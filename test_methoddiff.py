@@ -157,6 +157,33 @@ def main():
     check("three-records exit1", r.returncode == 1, r.stderr)
     check("three-records field", "method.filter" in r.stdout, r.stdout)
 
+    # 17. --demo runs on built-in records, no files, exit 1 (they differ)
+    r = run(["--demo"])
+    check("demo exit1", r.returncode == 1, r.stderr)
+    check("demo verdict", "NOT COMPARABLE" in r.stdout, r.stdout)
+    check("demo names fields", "method.filter" in r.stdout, r.stdout)
+    check("demo door", "diff your own reads" in r.stdout, r.stdout)
+
+    # 18. --demo --json parses and carries the verdict
+    r = run(["--demo", "--json"])
+    check("demo-json exit1", r.returncode == 1, r.stderr)
+    try:
+        j = json.loads(r.stdout)
+        check("demo-json parses", isinstance(j, dict) and j["comparable"] is False
+              and "method.filter" in j["differing_fields"], r.stdout[:200])
+    except json.JSONDecodeError as e:
+        check("demo-json parses", False, str(e))
+
+    # 19. --demo with files -> exit 2
+    r = run(["--demo", a, b])
+    check("demo-files exit2", r.returncode == 2, r.stderr)
+    check("demo-files message", "--demo takes no files" in r.stderr, r.stderr)
+
+    # 20. no files at all -> exit 2 with the demo hint
+    r = run([])
+    check("no-files exit2", r.returncode == 2, r.stderr)
+    check("no-files hint", "--demo" in r.stderr, r.stderr)
+
     print(f"{PASS} passed, {FAIL} failed")
     sys.exit(1 if FAIL else 0)
 

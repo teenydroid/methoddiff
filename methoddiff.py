@@ -27,6 +27,34 @@ import sys
 SHAPE_KEYS = ("what", "method", "blind_spots")
 MISSING = object()
 
+#: --demo runs on these two built-in records instead of files, so a fresh
+#: clone shows the whole idea in one command. Same fight as the origin case:
+#: a ledger walk and an api walk counting the same rows.
+DEMO = (
+    ("reader-a.json", {
+        "number": 447,
+        "what": "challenge-ledger rows",
+        "method": {
+            "walked": "state ledger, every row",
+            "filter": "none",
+            "window": "2026-11-20..2026-11-24",
+            "sort": "newest first",
+        },
+        "blind_spots": ["rows the ledger holds but the api hides"],
+    }),
+    ("reader-b.json", {
+        "number": 128,
+        "what": "challenge-ledger rows",
+        "method": {
+            "walked": "public api, paginated",
+            "filter": "is_deleted = false",
+            "window": "2026-11-20..2026-11-24",
+            "sort": "newest first",
+        },
+        "blind_spots": ["none"],
+    }),
+)
+
 
 def fail(msg):
     print(f"methoddiff: {msg}", file=sys.stderr)
@@ -160,15 +188,23 @@ def main(argv=None):
         description="Compare count records' method fields first: did the data "
                     "move, or the reading?",
     )
-    ap.add_argument("files", nargs="+",
-                    help="two or more count-record json files ('-' for stdin)")
+    ap.add_argument("files", nargs="*",
+                    help="two or more count-record json files ('-' for stdin); "
+                         "omit with --demo")
     ap.add_argument("--json", action="store_true",
                     help="machine-readable output on stdout")
+    ap.add_argument("--demo", action="store_true",
+                    help="run on two built-in records instead of files: the "
+                         "fastest look at what a method diff is")
     args = ap.parse_args(argv)
-    if len(args.files) < 2:
-        fail("need two or more count records")
-
-    records = [load_record(p) for p in args.files]
+    if args.demo and args.files:
+        fail("--demo takes no files: it runs on two built-in records")
+    if args.demo:
+        records = list(DEMO)
+    else:
+        if len(args.files) < 2:
+            fail("need two or more count records (or --demo)")
+        records = [load_record(p) for p in args.files]
     diffs = compare(records)
     ann_keys, ann_diff = annotation_diffs(records)
     comparable = not diffs
@@ -234,6 +270,11 @@ def main(argv=None):
                   f"cannot be attributed to the data yet.")
             print(f"  align the fields above - record the same shape - then "
                   f"re-run. do not pick a rule after seeing the findings.")
+
+    if args.demo and not args.json:
+        print()
+        print("this was --demo: two built-in records. diff your own reads:")
+        print("  python3 methoddiff.py reader-a.json reader-b.json")
 
     sys.exit(0 if comparable else 1)
 

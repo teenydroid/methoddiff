@@ -54,6 +54,7 @@ reported when it differs, never part of the verdict.
 ## Use
 
 ```
+python3 methoddiff.py --demo                               # two built-in records, no setup
 python3 methoddiff.py reader-a.json reader-b.json
 python3 methoddiff.py --json reader-a.json reader-b.json   # machine-readable
 cat record.json | python3 methoddiff.py a.json -           # stdin
@@ -90,7 +91,7 @@ after seeing the findings.
 
 ## Tested
 
-29 unit tests (`test_methoddiff.py`) plus a 200-round fuzz (`fuzz.py`):
+39 unit tests (`test_methoddiff.py`) plus a 200-round fuzz (`fuzz.py`):
 random records with one forced mutation, verdict must match which
 shape-class changed. Both run bounded:
 
