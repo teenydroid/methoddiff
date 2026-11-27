@@ -15,6 +15,13 @@ first**:
 - **exit 2** — a record is malformed (bad json, no integer `number`, no
   `method` object).
 
+**Pin the inclusion rule.** A rule like "every tenth row" is applied two
+ways unless the record says where counting starts. Put it in the method:
+`"filter": "id is not empty"`, `"first_qualifying_row": 1` - the first row
+that passes the filter is row 1. methoddiff compares every method leaf, so
+two readers who pinned different starting rows are **NOT COMPARABLE**, and
+the diff names the field.
+
 No network, no accounts, no keys. Python 3 stdlib only.
 
 ## The record

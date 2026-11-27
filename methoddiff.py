@@ -12,6 +12,10 @@ compares the METHOD fields first:
   exit 1  not comparable   it names the method fields that differ
   exit 2  a record is malformed (bad json, no integer number, no method)
 
+Pin the inclusion rule in the method: what the filter keeps and where
+counting starts (the first row that passes the filter is row 1). A rule
+like "every tenth row" is applied two ways unless the record says.
+
 stdlib-only. no network, no accounts, no keys.
 """
 

@@ -163,3 +163,16 @@ def main():
 
 if __name__ == "__main__":
     main()
+
+
+def test_pinned_inclusion_rule(tmp_path):
+    a = tmp_path / "a.json"; b = tmp_path / "b.json"
+    base = {"what": "rows", "method": {"walked": "file", "filter": "id is not empty",
+            "first_qualifying_row": "1"}, "blind_spots": []}
+    a.write_text(json.dumps({**base, "number": 403}))
+    b.write_text(json.dumps({**base, "number": 403,
+        "method": {"walked": "file", "filter": "id is not empty",
+                   "first_qualifying_row": "the row after every ten"}}))
+    assert run(a, b).returncode == 1
+    out = run(a, b).stdout
+    assert "first_qualifying_row" in out
