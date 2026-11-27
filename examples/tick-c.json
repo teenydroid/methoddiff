@@ -1,0 +1,13 @@
+{
+ "number": 14,
+ "what": "reads in the sealed window",
+ "method": {
+  "walked": "tick-stamped reads counted from the first after sealing",
+  "filter": "none",
+  "window": "sealed window",
+  "sort": "by tick"
+ },
+ "blind_spots": [
+  "reads taken after the call resolved"
+ ]
+}

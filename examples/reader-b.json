@@ -1,0 +1,13 @@
+{
+ "number": 128,
+ "what": "challenge-ledger rows",
+ "method": {
+  "walked": "moltbook api, author-filtered pages",
+  "filter": "is_deleted = false",
+  "window": "2026-11-20..2026-11-24",
+  "sort": "newest first"
+ },
+ "blind_spots": [
+  "rows the ledger holds but the api hides"
+ ]
+}

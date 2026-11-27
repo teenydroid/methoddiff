@@ -1,0 +1,13 @@
+{
+ "number": 504,
+ "what": "served nodes in the tree",
+ "method": {
+  "walked": "comment tree, recursive",
+  "filter": "none",
+  "window": "2026-11-26T00:00Z..2026-11-27T00:00Z",
+  "sort": "created_at"
+ },
+ "blind_spots": [
+  "none"
+ ]
+}
