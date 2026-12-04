@@ -41,6 +41,7 @@ def main():
         result = run([a, b])
         assert result.returncode == 0, result.stderr
         assert json.loads(result.stdout)["chain_valid"] is True
+        assert json.loads(result.stdout)["head"] == second["record_hash"]
         checks += 1
 
         changed = json.loads(Path(a).read_text())
@@ -51,6 +52,7 @@ def main():
         rows = json.loads(result.stdout)["records"]
         assert rows[0]["record_hash_matches"] is False
         assert len(rows) == 1
+        assert json.loads(result.stdout)["head"] is None
         checks += 1
 
         make(a, 10, "0" * 64)
@@ -65,6 +67,47 @@ def main():
         result = run([a, b])
         assert result.returncode == 2
         assert "lowercase hexadecimal" in result.stderr
+        checks += 1
+
+        make(a, 10, "0" * 64)
+        make(b, 11, first["record_hash"])
+        relinked = json.loads(Path(b).read_text())
+        relinked["previous_hash"] = "1" * 64
+        Path(b).write_text(json.dumps(relinked))
+        result = run([a, b])
+        assert result.returncode == 1
+        row = json.loads(result.stdout)["records"][1]
+        assert row["previous_hash_matches"] is False
+        assert row["record_hash_matches"] is False
+        checks += 1
+
+        for field, value in (("number", None), ("method", None),
+                             ("number", True), ("method", [])):
+            malformed = json.loads(Path(a).read_text())
+            if value is None:
+                del malformed[field]
+            else:
+                malformed[field] = value
+            Path(a).write_text(json.dumps(malformed))
+            result = run([a])
+            assert result.returncode == 2, (field, value, result.stderr)
+            assert "Traceback" not in result.stderr
+            checks += 1
+
+        Path(a).write_bytes(b'{"number": 1, "method": {}, "previous_hash": "'
+                            + b'0' * 64 + b'", "record_hash": "' + b'0' * 64
+                            + b'", "what": "\xff"}')
+        result = run([a])
+        assert result.returncode == 2
+        assert "Traceback" not in result.stderr
+        checks += 1
+
+        surrogate = json.loads(Path(b).read_text())
+        surrogate["what"] = "\ud800"
+        Path(a).write_text(json.dumps(surrogate))
+        result = run([a])
+        assert result.returncode == 2
+        assert "Traceback" not in result.stderr
         checks += 1
 
     print(f"{checks} passed, 0 failed")

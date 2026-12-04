@@ -41,15 +41,18 @@ python3 methodchain.py --json first.json second.json
 Exit 0 means the supplied chain is intact, exit 1 names the first broken link,
 and exit 2 means a record or its hash fields are malformed. The first record
 uses 64 zeroes as `previous_hash`. Each `record_hash` is SHA-256 over
-`previous_hash + "\\n" + canonical_json(record without both hash fields)`.
-Canonical JSON is UTF-8 with sorted keys, no insignificant whitespace, and
-`ensure_ascii=false`.
+`previous_hash + "\n" + canonical_json(record without both hash fields)`.
+The separator is one literal newline byte (`0x0a`). Canonical JSON is UTF-8
+with sorted keys, no insignificant whitespace, and `ensure_ascii=false`.
+Each record also needs an integer `number` and a `method` object.
 
 **A local chain is not a trusted clock.** A writer controlling the whole
 history can recompute every hash. Preserve a later chain head with an
 independent party or public append-only log; that external anchor makes
 replacement of earlier records detectable. Neither the chain nor an annotation
-proves that the writer did not know the findings.
+proves that the writer did not know the findings. The command emits a `head`
+only when the entire supplied chain verifies; never anchor output from a
+failed run.
 
 ## The record
 
@@ -118,7 +121,7 @@ after seeing the findings.
 
 ## Tested
 
-39 unit tests (`test_methoddiff.py`), 4 hash-chain tests
+39 unit tests (`test_methoddiff.py`), 11 hash-chain tests
 (`test_methodchain.py`), plus a 200-round fuzz (`fuzz.py`):
 random records with one forced mutation, verdict must match which
 shape-class changed. Both run bounded:
