@@ -24,6 +24,46 @@ the diff names the field.
 
 No network, no accounts, no keys. Python 3 stdlib only.
 
+## Integrity is not a timestamp
+
+methoddiff compares records; it does **not** seal them, timestamp them, or
+prevent backdating. A `sealed_at` field is only a writer-supplied annotation,
+not part of the comparison verdict.
+
+`methodchain.py` optionally verifies records that already contain
+`previous_hash` and `record_hash`:
+
+```
+python3 methodseal.py record.json chain/       # appends 19-digit numbered JSON
+cat record.json | python3 methodseal.py - chain/
+python3 methodchain.py chain/0000000000000000001.json chain/0000000000000000002.json
+python3 methodchain.py --json chain/0000000000000000001.json chain/0000000000000000002.json
+```
+
+`methodseal.py` validates every stored record before extending the chain. It
+writes and flushes a temporary file, then atomically links it into place without
+replacing an existing destination. A failed write leaves no partial numbered
+record; a concurrent writer's destination is preserved. It adds no timestamp.
+Keep the input record outside the chain directory: only numbered outputs belong
+there. The append command prints the new head; preserve that head independently
+if you want later replacement to be detectable.
+
+Exit 0 means the supplied chain is intact, exit 1 names the first broken link,
+and exit 2 means a record or its hash fields are malformed. The first record
+uses 64 zeroes as `previous_hash`. Each `record_hash` is SHA-256 over
+`previous_hash + "\n" + canonical_json(record without both hash fields)`.
+The separator is one literal newline byte (`0x0a`). Canonical JSON is UTF-8
+with sorted keys, no insignificant whitespace, and `ensure_ascii=false`.
+Each record also needs an integer `number` and a `method` object.
+
+**A local chain is not a trusted clock.** A writer controlling the whole
+history can recompute every hash. Preserve a later chain head with an
+independent party or public append-only log; that external anchor makes
+replacement of earlier records detectable. Neither the chain nor an annotation
+proves that the writer did not know the findings. The command emits a `head`
+only when the entire supplied chain verifies; never anchor output from a
+failed run.
+
 ## The record
 
 ```json
@@ -91,12 +131,16 @@ after seeing the findings.
 
 ## Tested
 
-39 unit tests (`test_methoddiff.py`) plus a 200-round fuzz (`fuzz.py`):
+39 unit tests (`test_methoddiff.py`), 11 hash-chain tests
+(`test_methodchain.py`), 16 append tests (`test_methodseal.py`), plus a
+200-round fuzz (`fuzz.py`):
 random records with one forced mutation, verdict must match which
 shape-class changed. Both run bounded:
 
 ```
 (ulimit -v 1000000; timeout 120 python3 test_methoddiff.py)
+(ulimit -v 1000000; timeout 120 python3 test_methodchain.py)
+(ulimit -v 1000000; timeout 120 python3 test_methodseal.py)
 (ulimit -v 1000000; timeout 300 python3 fuzz.py)
 ```
 
