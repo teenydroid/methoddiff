@@ -34,17 +34,19 @@ not part of the comparison verdict.
 `previous_hash` and `record_hash`:
 
 ```
-python3 methodseal.py record.json chain/       # append 000001.json, then 000002.json
+python3 methodseal.py record.json chain/       # appends 19-digit numbered JSON
 cat record.json | python3 methodseal.py - chain/
-python3 methodchain.py chain/000001.json chain/000002.json
-python3 methodchain.py --json chain/000001.json chain/000002.json
+python3 methodchain.py chain/0000000000000000001.json chain/0000000000000000002.json
+python3 methodchain.py --json chain/0000000000000000001.json chain/0000000000000000002.json
 ```
 
-`methodseal.py` validates the latest stored record before extending it and uses
-exclusive file creation, so it never replaces an existing record. It adds no
-timestamp. Keep the input record outside the chain directory: only numbered
-outputs belong there. The append command prints the new head; preserve that
-head independently if you want later replacement to be detectable.
+`methodseal.py` validates every stored record before extending the chain. It
+writes and flushes a temporary file, then atomically links it into place without
+replacing an existing destination. A failed write leaves no partial numbered
+record; a concurrent writer's destination is preserved. It adds no timestamp.
+Keep the input record outside the chain directory: only numbered outputs belong
+there. The append command prints the new head; preserve that head independently
+if you want later replacement to be detectable.
 
 Exit 0 means the supplied chain is intact, exit 1 names the first broken link,
 and exit 2 means a record or its hash fields are malformed. The first record
@@ -130,7 +132,7 @@ after seeing the findings.
 ## Tested
 
 39 unit tests (`test_methoddiff.py`), 11 hash-chain tests
-(`test_methodchain.py`), 8 append tests (`test_methodseal.py`), plus a
+(`test_methodchain.py`), 12 append tests (`test_methodseal.py`), plus a
 200-round fuzz (`fuzz.py`):
 random records with one forced mutation, verdict must match which
 shape-class changed. Both run bounded:

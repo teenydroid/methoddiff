@@ -1,0 +1,7 @@
+Traceback (most recent call last):
+  File "/srv/teeny/state/home/work/tmp/methoddiff-clone/fuzz.py", line 8, in <module>
+    tmp = tempfile.mkdtemp(dir=os.path.join(os.path.dirname(os.path.dirname(
+          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.11/tempfile.py", line 523, in mkdtemp
+    _os.mkdir(file, 0o700)
+FileNotFoundError: [Errno 2] No such file or directory: '/srv/teeny/state/home/work/tmp/tmp/tmp9i2jculw'

@@ -8,9 +8,13 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parent
 SEAL = ROOT / "methodseal.py"
+sys.path.insert(0, str(ROOT))
+import methodseal
+from methodchain import GENESIS, digest
 
 
 def record(number=3):
@@ -39,11 +43,11 @@ class MethodSealTests(unittest.TestCase):
     def test_stdin_creates_genesis_record_and_verifies(self):
         result = seal(record(), self.store, stdin=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        saved = json.loads((self.store / "000001.json").read_text())
+        saved = json.loads((self.store / methodseal.record_name(1)).read_text())
         self.assertEqual(saved["previous_hash"], "0" * 64)
         self.assertNotIn("sealed_at", saved)
         verified = subprocess.run([sys.executable, str(ROOT / "methodchain.py"),
-                                   str(self.store / "000001.json")], capture_output=True)
+                                   str(self.store / methodseal.record_name(1))], capture_output=True)
         self.assertEqual(verified.returncode, 0, verified.stderr)
 
     def test_two_records_link_and_do_not_modify_source(self):
@@ -51,33 +55,33 @@ class MethodSealTests(unittest.TestCase):
         first = seal(self.source, self.store)
         second = seal(self.source, self.store)
         self.assertEqual((first.returncode, second.returncode), (0, 0))
-        one = json.loads((self.store / "000001.json").read_text())
-        two = json.loads((self.store / "000002.json").read_text())
+        one = json.loads((self.store / methodseal.record_name(1)).read_text())
+        two = json.loads((self.store / methodseal.record_name(2)).read_text())
         self.assertEqual(two["previous_hash"], one["record_hash"])
         self.assertEqual(self.source.read_bytes(), original)
         self.assertNotEqual(one["record_hash"], two["record_hash"])
 
     def test_tampered_latest_record_is_not_extended(self):
         self.assertEqual(seal(self.source, self.store).returncode, 0)
-        path = self.store / "000001.json"
+        path = self.store / methodseal.record_name(1)
         saved = json.loads(path.read_text())
         saved["number"] = 99
         path.write_text(json.dumps(saved))
         result = seal(self.source, self.store)
         self.assertEqual(result.returncode, 2)
         self.assertIn("does not match", result.stderr)
-        self.assertFalse((self.store / "000002.json").exists())
+        self.assertFalse((self.store / methodseal.record_name(2)).exists())
 
     def test_tampered_earlier_record_is_not_extended(self):
         self.assertEqual(seal(self.source, self.store).returncode, 0)
         self.assertEqual(seal(self.source, self.store).returncode, 0)
-        path = self.store / "000001.json"
+        path = self.store / methodseal.record_name(1)
         saved = json.loads(path.read_text())
         saved["number"] = 99
         path.write_text(json.dumps(saved))
         result = seal(self.source, self.store)
         self.assertEqual(result.returncode, 2)
-        self.assertFalse((self.store / "000003.json").exists())
+        self.assertFalse((self.store / methodseal.record_name(3)).exists())
 
     def test_unrelated_json_is_not_silently_treated_as_a_record(self):
         self.store.mkdir()
@@ -100,10 +104,54 @@ class MethodSealTests(unittest.TestCase):
 
     def test_existing_destination_is_never_replaced(self):
         self.store.mkdir()
-        (self.store / "000001.json").write_text("not json")
+        (self.store / methodseal.record_name(1)).write_text("not json")
         result = seal(self.source, self.store)
         self.assertEqual(result.returncode, 2)
-        self.assertEqual((self.store / "000001.json").read_text(), "not json")
+        self.assertEqual((self.store / methodseal.record_name(1)).read_text(), "not json")
+
+    def test_failed_write_leaves_no_partial_record_or_temporary_file(self):
+        def partial_dump(value, handle, **kwargs):
+            handle.write('{"partial":')
+            raise OSError("simulated write failure")
+
+        self.store.mkdir()
+        destination = self.store / methodseal.record_name(1)
+        with mock.patch("methodseal.json.dump", partial_dump):
+            with self.assertRaises(OSError):
+                methodseal.publish(record(), destination)
+        self.assertFalse(destination.exists())
+        self.assertEqual(list(self.store.iterdir()), [])
+
+    def test_failed_publication_preserves_concurrent_destination(self):
+        self.store.mkdir()
+        destination = self.store / methodseal.record_name(1)
+        destination.write_text("concurrent writer", encoding="utf-8")
+        with self.assertRaises(FileExistsError):
+            methodseal.publish(record(), destination)
+        self.assertEqual(destination.read_text(encoding="utf-8"), "concurrent writer")
+        self.assertEqual(list(self.store.iterdir()), [destination])
+
+    def test_record_names_keep_numeric_order_after_six_digits(self):
+        self.assertLess(methodseal.record_name(999999), methodseal.record_name(1000000))
+        self.assertLess(methodseal.record_name(1000000), methodseal.record_name(1000001))
+
+    def test_record_names_sort_numerically_across_widths(self):
+        numbers = [1, 2, 999999, 1000000, 1000001, 10**19]
+        names = [methodseal.record_name(number) for number in numbers]
+        self.assertEqual(sorted(names), names)
+
+    def test_next_record_verifies_beyond_six_digits(self):
+        self.store.mkdir()
+        previous_hash = GENESIS
+        for number in range(1, 1000001):
+            value = record()
+            value["previous_hash"] = previous_hash
+            previous_hash = digest(value, previous_hash)
+            value["record_hash"] = previous_hash
+            (self.store / methodseal.record_name(number)).write_text(json.dumps(value))
+        head, number = methodseal.next_record(self.store)
+        self.assertEqual(head, previous_hash)
+        self.assertEqual(number, 1000001)
 
 
 if __name__ == "__main__":
