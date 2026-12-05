@@ -131,6 +131,41 @@ class MethodSealTests(unittest.TestCase):
         self.assertEqual(destination.read_text(encoding="utf-8"), "concurrent writer")
         self.assertEqual(list(self.store.iterdir()), [destination])
 
+    def test_success_syncs_new_store_parent_and_record_directory(self):
+        calls = []
+        real_fsync_directory = methodseal.fsync_directory
+
+        def observe(directory):
+            calls.append(Path(directory))
+            real_fsync_directory(directory)
+
+        with mock.patch("methodseal.fsync_directory", observe):
+            methodseal.ensure_directory(self.store)
+            methodseal.publish(record(), self.store / methodseal.record_name(1))
+        self.assertEqual(calls, [self.root, self.store])
+
+    def test_existing_store_does_not_resync_its_parent(self):
+        self.store.mkdir()
+        with mock.patch("methodseal.fsync_directory", wraps=methodseal.fsync_directory) as sync:
+            methodseal.ensure_directory(self.store)
+            methodseal.publish(record(), self.store / methodseal.record_name(1))
+        sync.assert_called_once_with(self.store)
+
+    def test_directory_sync_failure_does_not_report_success(self):
+        self.store.mkdir()
+        real_fsync_directory = methodseal.fsync_directory
+
+        def fail(directory):
+            if Path(directory) == self.store:
+                raise OSError("simulated sync failure")
+            real_fsync_directory(directory)
+
+        with mock.patch("methodseal.fsync_directory", fail):
+            with self.assertRaisesRegex(OSError, "simulated sync failure"):
+                methodseal.publish(record(), self.store / methodseal.record_name(1))
+        self.assertTrue((self.store / methodseal.record_name(1)).exists())
+        self.assertEqual(list(self.store.glob("*.tmp")), [])
+
     def test_record_names_keep_numeric_order_after_six_digits(self):
         self.assertLess(methodseal.record_name(999999), methodseal.record_name(1000000))
         self.assertLess(methodseal.record_name(1000000), methodseal.record_name(1000001))

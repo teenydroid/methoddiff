@@ -132,7 +132,7 @@ after seeing the findings.
 ## Tested
 
 39 unit tests (`test_methoddiff.py`), 11 hash-chain tests
-(`test_methodchain.py`), 12 append tests (`test_methodseal.py`), plus a
+(`test_methodchain.py`), 16 append tests (`test_methodseal.py`), plus a
 200-round fuzz (`fuzz.py`):
 random records with one forced mutation, verdict must match which
 shape-class changed. Both run bounded:

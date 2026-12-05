@@ -42,9 +42,27 @@ def next_record(directory):
     return previous_hash, number
 
 
+def fsync_directory(directory):
+    """Make a created or removed directory entry durable before acknowledging it."""
+    descriptor = os.open(directory, os.O_RDONLY | getattr(os, "O_DIRECTORY", 0))
+    try:
+        os.fsync(descriptor)
+    finally:
+        os.close(descriptor)
+
+
+def ensure_directory(directory):
+    """Create the record store and sync its parent when it is new."""
+    if directory.exists():
+        return
+    directory.mkdir(parents=True, exist_ok=True)
+    fsync_directory(directory.parent)
+
+
 def publish(record, destination):
     """Publish a complete record without replacing a concurrent writer's head."""
     temporary = destination.with_name(f".{destination.name}.{os.getpid()}.tmp")
+    linked = False
     try:
         with temporary.open("x", encoding="utf-8") as handle:
             json.dump(record, handle, ensure_ascii=False, indent=2, sort_keys=True)
@@ -53,11 +71,14 @@ def publish(record, destination):
             os.fsync(handle.fileno())
         # link() fails if destination exists, so publication is atomic and exclusive.
         os.link(temporary, destination)
+        linked = True
     finally:
         try:
             temporary.unlink()
         except FileNotFoundError:
             pass
+    if linked:
+        fsync_directory(destination.parent)
 
 
 def main():
@@ -79,7 +100,7 @@ def main():
             raise ValueError("number must be an integer")
         if not isinstance(record.get("method"), dict):
             raise ValueError("method must be an object")
-        args.directory.mkdir(parents=True, exist_ok=True)
+        ensure_directory(args.directory)
         previous_hash, number = next_record(args.directory)
         record["previous_hash"] = previous_hash
         record["record_hash"] = digest(record, previous_hash)

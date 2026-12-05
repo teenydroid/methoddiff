@@ -83,6 +83,7 @@ def main():
 
         for field, value in (("number", None), ("method", None),
                              ("number", True), ("method", [])):
+            make(a, 10, "0" * 64)
             malformed = json.loads(Path(a).read_text())
             if value is None:
                 del malformed[field]
